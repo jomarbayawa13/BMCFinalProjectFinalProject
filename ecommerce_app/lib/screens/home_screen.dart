@@ -9,6 +9,11 @@ import '../providers/cart_provider.dart';
 import '../screens/cart_screen.dart'; 
 import 'package:provider/provider.dart'; 
 import '../screens/order_history_screen.dart'; // 1. ADD THIS
+import '../screens/profile_screen.dart'; 
+import '../widgets/notification_icon.dart' as bell;
+import '../screens/admin_order_screen.dart';
+import '../screens/chat_screen.dart';
+import '../screens/admin_chat_list_screen.dart';
 
 // Part 2: Widget Definition
 class HomeScreen extends StatefulWidget {
@@ -19,11 +24,11 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _signingOut = false;
   // 1. Role state (defaults to 'user')
   String _userRole = 'user';
   // 2. Current user
   final User? _currentUser = FirebaseAuth.instance.currentUser;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   // 3. Runs once
   @override
@@ -51,27 +56,17 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _signOut() async {
-    if (_signingOut) return;
-    setState(()=> _signingOut = true);
-    try {
-      await FirebaseAuth.instance.signOut();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Logout failed: $e'), backgroundColor: Colors.red),
-      );
-    } finally {
-      if (mounted) setState(()=> _signingOut = false);
-      // AuthWrapper will rebuild automatically.
-    }
-  }
+  // Note: Logout is now handled from ProfileScreen. Removed local _signOut().
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_currentUser != null ? 'Welcome, ${_currentUser.email}' : 'Home'),
+        // Use branded logo in the AppBar title
+        title: Image.asset(
+          'assets/images/app_logo.png',
+          height: 40,
+        ),
         actions: [          
           // 1. Your existing Cart Icon
           Consumer<CartProvider>(
@@ -92,7 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             },
           ),
-
+          const bell.NotificationIcon(),
           // 2. --- ADD THIS NEW BUTTON ---
           IconButton(
             icon: const Icon(Icons.receipt_long), // A "receipt" icon
@@ -106,8 +101,33 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
 
-          // 3. Your existing Admin Icon (if admin)
-          if (_userRole == 'admin')
+          // 3. Admin tools (only if admin)
+          if (_userRole == 'admin') ...[
+            // 3a. Chats (Admin)
+            IconButton(
+              icon: const Icon(Icons.support_agent),
+              tooltip: 'Active Chats',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const AdminChatListScreen(),
+                  ),
+                );
+              },
+            ),
+            // 3a. Manage Orders
+            IconButton(
+              icon: const Icon(Icons.list_alt),
+              tooltip: 'Manage Orders',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const AdminOrderScreen(),
+                  ),
+                );
+              },
+            ),
+            // 3b. Admin Panel (Add Product)
             IconButton(
               icon: const Icon(Icons.admin_panel_settings),
               tooltip: 'Admin Panel',
@@ -119,13 +139,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               },
             ),
+          ],
 
           
           // 4. The logout button (always visible)
           IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Logout',
-            onPressed: _signOut, // 5. Call our _signOut function
+            icon: const Icon(Icons.person_outline),
+            tooltip: 'Profile',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const ProfileScreen(),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -195,6 +222,41 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         },
       ),
+      // 1. --- REPLACE/ADD 'floatingActionButton:' ---
+      floatingActionButton: (_userRole == 'user' && _currentUser != null)
+          ? StreamBuilder<DocumentSnapshot>(
+              // 3. Listen to this user's chat document
+              stream: _firestore.collection('chats').doc(_currentUser.uid).snapshots(),
+              builder: (context, snapshot) {
+                int unreadCount = 0;
+                if (snapshot.hasData && snapshot.data!.exists) {
+                  final data = snapshot.data!.data();
+                  if (data != null) {
+                    unreadCount = (data as Map<String, dynamic>)['unreadByUserCount'] ?? 0;
+                  }
+                }
+
+                return Badge(
+                  label: Text('$unreadCount'),
+                  isLabelVisible: unreadCount > 0,
+                  child: FloatingActionButton.extended(
+                    icon: const Icon(Icons.support_agent),
+                    label: const Text('Contact Admin'),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => ChatScreen(
+                            chatRoomId: _currentUser.uid,
+                            userName: _currentUser.email,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            )
+          : null,
     );
   }
 }

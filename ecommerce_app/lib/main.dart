@@ -1,26 +1,62 @@
+// Imports (adjusted; using relative for local modules, package for libs)
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:provider/provider.dart'; 
-import 'firebase_options.dart'; 
-import 'package:flutter_native_splash/flutter_native_splash.dart'; 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_native_splash/flutter_native_splash.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_fonts/google_fonts.dart'; // Added Google Fonts
+import 'firebase_options.dart';
+import 'providers/cart_provider.dart'; // 1. Need this
 import 'screens/auth_wrapper.dart';
-import 'providers/cart_provider.dart'; // 1. ADD THIS
-import 'package:provider/provider.dart'; // 2. ADD THIS
+
+// --- App Color Palette (Branding) ---
+const Color kRichBlack = Color(0xFF1D1F24); // A dark, rich black
+const Color kBrown = Color(0xFF8B5E3C);      // Main "coffee" brown
+const Color kLightBrown = Color(0xFFD2B48C); // Lighter tan/beige
+const Color kOffWhite = Color(0xFFF8F4F0);   // Warm, off-white background
+// Accent/brand action color (Eton Blue request)
+const Color kAccentBlue = Color(0xFF4962BF);
+// --- End Color Palette ---
 
 
 void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  FlutterNativeSplash.preserve(widgetsBinding: WidgetsFlutterBinding.ensureInitialized());
+  // 1. Preserve splash screen
+  WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
+
+  // 2. Initialize Firebase
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  runApp(
-    ChangeNotifierProvider(
-      create: (context) => CartProvider(), // 3. PROVIDE THE CART
-      child: const MyApp(),
-    ),
-  );
-  FlutterNativeSplash.remove();
+
+  // 3. Set auth persistence on Web only (native uses persistent storage by default)
+  if (kIsWeb) {
+    try {
+      await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
+    } catch (_) {
+      // Ignore on platforms that don't support this API
+    }
+  }
+
+  // 4. Create CartProvider BEFORE runApp
+  final cartProvider = CartProvider();
+
+  // 5. Initialize its auth listener
+  cartProvider.initializeAuthListener();
+
+  // 7. Provide the already-created instance
+  try {
+    runApp(
+      ChangeNotifierProvider.value(
+        value: cartProvider,
+        child: const MyApp(),
+      ),
+    );
+  } finally {
+    // 10. Always attempt to remove splash even if an error occurs above
+    FlutterNativeSplash.remove();
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -32,25 +68,97 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'eCommerce App',
+      // New, branded ThemeData
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        primarySwatch: Colors.deepPurple
+        // Main color scheme
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: kBrown,
+          brightness: Brightness.light,
+          primary: kBrown,
+          onPrimary: Colors.white,
+          secondary: kLightBrown,
+          background: kOffWhite,
+        ),
+        useMaterial3: true,
+
+        // Background color for all screens
+        scaffoldBackgroundColor: kOffWhite,
+
+        // Apply Google Font globally
+        textTheme: GoogleFonts.latoTextTheme(
+          Theme.of(context).textTheme,
+        ),
+
+        // Global button styling
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: kAccentBlue,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: kAccentBlue,
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: kAccentBlue,
+            side: const BorderSide(color: kAccentBlue, width: 1.5),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+
+        // Global text field styling
+        inputDecorationTheme: InputDecorationTheme(
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: Colors.grey[400]!),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: Colors.grey[400]!),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: kAccentBlue, width: 2.0),
+          ),
+          labelStyle: const TextStyle(color: kAccentBlue),
+          floatingLabelStyle: const TextStyle(color: kAccentBlue, fontWeight: FontWeight.w600),
+        ),
+
+        // Cursor/selection colors for text fields
+        textSelectionTheme: const TextSelectionThemeData(
+          cursorColor: kAccentBlue,
+          selectionColor: Color(0x334962BF),
+          selectionHandleColor: kAccentBlue,
+        ),
+
+        // Global card styling
+        cardTheme: CardThemeData(
+          elevation: 1,
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          clipBehavior: Clip.antiAlias,
+        ),
+
+        // Global AppBar styling
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          foregroundColor: kRichBlack,
+          elevation: 0,
+          centerTitle: true,
+        ),
       ),
-      home:const AuthWrapper(),
+      home: const AuthWrapper(),
     );
   }
 }

@@ -1,21 +1,15 @@
 import '../providers/cart_provider.dart';
+import 'payment_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../screens/order_success_screen.dart';
 
-class CartScreen extends StatefulWidget {
+// Back to a StatelessWidget – simpler and focused on navigation to PaymentScreen.
+class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
 
   @override
-  State<CartScreen> createState() => _CartScreenState();
-}
-
-class _CartScreenState extends State<CartScreen> {
-  bool _isLoading = false;
-
-  @override
   Widget build(BuildContext context) {
-    final cart = Provider.of<CartProvider>(context);
+    final cart = Provider.of<CartProvider>(context); // listen: true for updates
 
     return Scaffold(
       appBar: AppBar(
@@ -39,12 +33,9 @@ class _CartScreenState extends State<CartScreen> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              '₱${(cartItem.price * cartItem.quantity).toStringAsFixed(2)}',
-                            ),
+                            Text('₱${(cartItem.price * cartItem.quantity).toStringAsFixed(2)}'),
                             IconButton(
-                              icon:
-                                  const Icon(Icons.delete, color: Colors.red),
+                              icon: const Icon(Icons.delete, color: Colors.red),
                               onPressed: () {
                                 cart.removeItem(cartItem.id);
                               },
@@ -55,70 +46,62 @@ class _CartScreenState extends State<CartScreen> {
                     },
                   ),
           ),
+          // Price breakdown card (Subtotal, VAT, Total)
           Card(
             margin: const EdgeInsets.all(16),
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Column(
                 children: [
-                  const Text(
-                    'Total:',
-                    style:
-                        TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Subtotal:', style: TextStyle(fontSize: 16)),
+                      Text('₱${cart.subtotal.toStringAsFixed(2)}', style: const TextStyle(fontSize: 16)),
+                    ],
                   ),
-                  Text(
-                    '₱${cart.totalPrice.toStringAsFixed(2)}',
-                    style:
-                        const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('VAT (12%):', style: TextStyle(fontSize: 16)),
+                      Text('₱${cart.vat.toStringAsFixed(2)}', style: const TextStyle(fontSize: 16)),
+                    ],
+                  ),
+                  const Divider(height: 20, thickness: 1),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Total:', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                      Text(
+                        '₱${cart.totalPriceWithVat.toStringAsFixed(2)}',
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.deepPurple),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
           ),
+          // Proceed to Payment button
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size.fromHeight(50),
               ),
-              onPressed:
-                  (_isLoading || cart.items.isEmpty) ? null : () async {
-                setState(() {
-                  _isLoading = true;
-                });
-
-                try {
-                  final cartProvider =
-                      Provider.of<CartProvider>(context, listen: false);
-                  await cartProvider.placeOrder();
-                  await cartProvider.clearCart();
-
-                  if (!mounted) return;
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(
-                        builder: (context) => const OrderSuccessScreen()),
-                    (route) => false,
-                  );
-                } catch (e) {
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to place order: $e')),
-                  );
-                } finally {
-                  if (mounted) {
-                    setState(() {
-                      _isLoading = false;
-                    });
-                  }
-                }
-              },
-              child: _isLoading
-                  ? const CircularProgressIndicator(
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(Colors.white),
-                    )
-                  : const Text('Place Order'),
+              onPressed: cart.items.isEmpty
+                  ? null
+                  : () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => PaymentScreen(
+                            totalAmount: cart.totalPriceWithVat, // Pass VAT-inclusive total
+                          ),
+                        ),
+                      );
+                    },
+              child: const Text('Proceed to Payment'),
             ),
           ),
         ],
@@ -127,9 +110,5 @@ class _CartScreenState extends State<CartScreen> {
   }
 }
 
-
-          
-          
-  
 
 
