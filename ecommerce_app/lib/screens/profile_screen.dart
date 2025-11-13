@@ -19,6 +19,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   // 3. State variable for loading
   bool _isLoading = false;
+  bool _obscureNewPassword = true;
+  bool _obscureConfirmPassword = true;
 
   // 4. Clean up controllers
   @override
@@ -154,9 +156,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   // 3. New Password Field
                   TextFormField(
                     controller: _newPasswordController,
-                    obscureText: true,
-                    decoration:
-                        const InputDecoration(labelText: 'New Password'),
+                    obscureText: _obscureNewPassword,
+                    decoration: InputDecoration(
+                      labelText: 'New Password',
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureNewPassword ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _obscureNewPassword = !_obscureNewPassword;
+                          });
+                        },
+                        tooltip: _obscureNewPassword ? 'Show password' : 'Hide password',
+                      ),
+                    ),
                     style: const TextStyle(color: Color(0xFF4962BF)),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
@@ -172,9 +186,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   // 4. Confirm Password Field
                   TextFormField(
                     controller: _confirmPasswordController,
-                    obscureText: true,
-                    decoration:
-                        const InputDecoration(labelText: 'Confirm Password'),
+                    obscureText: _obscureConfirmPassword,
+                    decoration: InputDecoration(
+                      labelText: 'Confirm Password',
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _obscureConfirmPassword = !_obscureConfirmPassword;
+                          });
+                        },
+                        tooltip: _obscureConfirmPassword ? 'Show password' : 'Hide password',
+                      ),
+                    ),
                     style: const TextStyle(color: Color(0xFF4962BF)),
                     validator: (value) {
                       if (value == null || value.isEmpty) {

@@ -63,7 +63,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 								child: Center(child: Icon(Icons.broken_image, size: 100)),
 							),
 						),
-							Padding(
+						Padding(
 							padding: const EdgeInsets.all(16.0),
 							child: Column(
 								crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,41 +97,68 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 										Row(
 											mainAxisAlignment: MainAxisAlignment.center,
 											children: [
-												IconButton.filledTonal(
-													icon: const Icon(Icons.remove),
-													onPressed: _decrementQuantity,
+												SizedBox(
+													height: 48,
+													width: 48,
+													child: ElevatedButton(
+														style: ElevatedButton.styleFrom(
+															padding: EdgeInsets.zero,
+															shape: const CircleBorder(),
+															backgroundColor: const Color(0xFF4962BF),
+															foregroundColor: Colors.white,
+														),
+														onPressed: _decrementQuantity,
+														child: const Icon(Icons.remove),
+													),
 												),
 												Padding(
 													padding: const EdgeInsets.symmetric(horizontal: 20),
 													child: Text(
 														'$_quantity',
-														style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+														style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
 													),
 												),
-												IconButton.filled(
-													icon: const Icon(Icons.add),
-													onPressed: _incrementQuantity,
+												SizedBox(
+													height: 48,
+													width: 48,
+													child: ElevatedButton(
+														style: ElevatedButton.styleFrom(
+															padding: EdgeInsets.zero,
+															shape: const CircleBorder(),
+															backgroundColor: const Color(0xFF4962BF),
+															foregroundColor: Colors.white,
+														),
+														onPressed: _incrementQuantity,
+														child: const Icon(Icons.add),
+													),
 												),
 											],
 										),
 										const SizedBox(height: 20),
-										ElevatedButton.icon(
-											onPressed: () {
-                      cart.addItem(widget.productId, name, price, _quantity);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Added $_quantity x $name to cart!'),
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
-											},
-											icon: const Icon(Icons.shopping_cart_outlined),
-											label: const Text('Add to Cart'),
-											style: ElevatedButton.styleFrom(
-												padding: const EdgeInsets.symmetric(vertical: 16),
-												textStyle: const TextStyle(fontSize: 18),
+										Padding(
+											padding: const EdgeInsets.symmetric(horizontal: 8.0),
+											child: ElevatedButton.icon(
+												onPressed: () {
+													cart.addItem(widget.productId, name, price, _quantity);
+													ScaffoldMessenger.of(context).showSnackBar(
+														SnackBar(
+															content: Text('Added $_quantity x $name to cart!'),
+															duration: const Duration(seconds: 2),
+														),
+													);
+												},
+												icon: const Icon(Icons.shopping_cart_outlined),
+												label: const Text('Add to Cart'),
+												style: ElevatedButton.styleFrom(
+													minimumSize: const Size.fromHeight(56),
+													padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 18),
+													textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+													shape: RoundedRectangleBorder(
+														borderRadius: BorderRadius.circular(12),
+													),
+												),
 											),
-										),
+											),
 								],
 							),
 						),

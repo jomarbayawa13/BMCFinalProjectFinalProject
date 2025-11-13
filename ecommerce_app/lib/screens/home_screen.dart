@@ -29,6 +29,19 @@ class _HomeScreenState extends State<HomeScreen> {
   // 2. Current user
   final User? _currentUser = FirebaseAuth.instance.currentUser;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  // Search state
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  // Category filter state
+  final List<String> _categories = const [
+    'All',
+    'Hardware',
+    'Appliance',
+    'Home Improvement',
+    'Housewares',
+    'Automotive',
+  ];
+  String _selectedCategory = 'All';
 
   // 3. Runs once
   @override
@@ -36,6 +49,18 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     // 4. Fetch role on load
     _fetchUserRole();
+    _searchController.addListener(() {
+      final q = _searchController.text.trim();
+      if (q != _searchQuery) {
+        setState(() => _searchQuery = q);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   // 5. Firestore read
@@ -157,70 +182,122 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
 
-      // 1. REPLACED body with StreamBuilder listing products
-      body: StreamBuilder<QuerySnapshot>(
-        // 2. Firestore query for products ordered by createdAt (newest first)
-        stream: FirebaseFirestore.instance
-            .collection('products')
-            .orderBy('createdAt', descending: true)
-            .snapshots(),
-        builder: (context, snapshot) {
-          // 5. Loading state
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          // 6. Error state
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-          // 7. Empty state
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return const Center(
-              child: Text('No products found. Add some in the Admin Panel!'),
-            );
-          }
-          // 8. Data state
-          final products = snapshot.data!.docs;
-          // 9. Grid of products
-          return GridView.builder(
-            padding: const EdgeInsets.all(10.0),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 3 / 4,
+      // 1. Body now includes a search bar under the AppBar, then the products
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: TextField(
+              controller: _searchController,
+              decoration: const InputDecoration(
+                hintText: 'Search products...',
+                prefixIcon: Icon(Icons.search),
+              ),
+              textInputAction: TextInputAction.search,
             ),
-            itemCount: products.length,
-            itemBuilder: (context, index) {
-              // 1. Get the whole document
-              final productDoc = products[index];
-              // 2. Get the data map
-              final productData = productDoc.data() as Map<String, dynamic>;
-
-              // 3. Find your old ProductCard
-              return ProductCard(
-                productName: productData['name'],
-                price: productData['price'],
-                imageUrl: productData['imageUrl'],
-                
-                // 4. --- THIS IS THE NEW PART ---
-                //    Add the onTap property
-                onTap: () {
-                  // 5. Navigate to the new screen
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => ProductDetailScreen(
-                        // 6. Pass the data to the new screen
-                        productData: productData,
-                        productId: productDoc.id, // 7. Pass the unique ID!
+          ),
+          // Category chips under the search bar
+          SizedBox(
+            height: 44,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(
+                children: _categories.map((cat) {
+                  final selected = _selectedCategory == cat;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(cat),
+                      selected: selected,
+                      onSelected: (_) {
+                        setState(() => _selectedCategory = cat);
+                      },
+                      selectedColor: const Color(0xFF4962BF),
+                      labelStyle: TextStyle(
+                        color: selected ? Colors.white : null,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       ),
                     ),
                   );
-                },
-              );
-            },
-          );
-        },
+                }).toList(),
+              ),
+            ),
+          ),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot>(
+              // Firestore query for products ordered by createdAt (newest first)
+              stream: FirebaseFirestore.instance
+                  .collection('products')
+                  .orderBy('createdAt', descending: true)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                // Loading
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                // Error
+                if (snapshot.hasError) {
+                  return Center(child: Text('Error: ${snapshot.error}'));
+                }
+                // No products at all
+                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                  return const Center(
+                    child: Text('No products found. Add some in the Admin Panel!'),
+                  );
+                }
+
+                // Data state
+                final allDocs = snapshot.data!.docs;
+                // Client-side filter: by search query and category
+                final q = _searchQuery.toLowerCase();
+                final selectedCat = _selectedCategory.toLowerCase();
+                final filtered = allDocs.where((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  final name = (data['name'] ?? '').toString().toLowerCase();
+                  final matchesSearch = q.isEmpty || name.contains(q);
+                  final categoryValue = (data['category'] ?? '').toString().toLowerCase().trim();
+                  final matchesCategory = _selectedCategory == 'All' || categoryValue == selectedCat;
+                  return matchesSearch && matchesCategory;
+                }).toList();
+
+                if (filtered.isEmpty) {
+                  return const Center(child: Text('No results match your search.'));
+                }
+
+                return GridView.builder(
+                  padding: const EdgeInsets.all(10.0),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 3 / 4,
+                  ),
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final productDoc = filtered[index];
+                    final productData = productDoc.data() as Map<String, dynamic>;
+                    return ProductCard(
+                      productName: productData['name'],
+                      price: productData['price'],
+                      imageUrl: productData['imageUrl'],
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => ProductDetailScreen(
+                              productData: productData,
+                              productId: productDoc.id,
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
       // 1. --- REPLACE/ADD 'floatingActionButton:' ---
       floatingActionButton: (_userRole == 'user' && _currentUser != null)

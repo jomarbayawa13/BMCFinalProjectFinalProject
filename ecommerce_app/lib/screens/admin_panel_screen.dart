@@ -25,6 +25,16 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   // 4. An instance of Firestore to save data
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
+  // Category data
+  final List<String> _categories = const [
+    'Hardware',
+    'Appliance',
+    'Home Improvement',
+    'Housewares',
+    'Automotive',
+  ];
+  String? _selectedCategory;
+
   // 5. Clean up the controllers
   @override
   void dispose() {
@@ -57,6 +67,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         // 5. Try to parse the price text as a number
         'price': double.tryParse(_priceController.text.trim()) ?? 0.0,
         'imageUrl': imageUrl, // 6. Save the URL string
+          'category': _selectedCategory,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
@@ -71,6 +82,9 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       _descriptionController.clear();
       _priceController.clear();
       _imageUrlController.clear();
+      setState(() {
+        _selectedCategory = null;
+      });
 
     } catch (e) {
       // 9. If something went wrong, show an error
@@ -136,6 +150,25 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
+
+                // Category picker
+                DropdownButtonFormField<String>(
+                  value: _selectedCategory,
+                  decoration: const InputDecoration(labelText: 'Category'),
+                  items: _categories
+                      .map((c) => DropdownMenuItem<String>(
+                            value: c,
+                            child: Text(c),
+                          ))
+                      .toList(),
+                  onChanged: (val) {
+                    setState(() => _selectedCategory = val);
+                  },
+                  validator: (val) => val == null || val.isEmpty
+                      ? 'Please select a category'
+                      : null,
+                ),
+                const SizedBox(height: 16),
                 
                 // 5. The "Product Name" text field
                 TextFormField(
@@ -179,7 +212,20 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
                   // 9. If loading, disable the button
-                  onPressed: _isLoading ? null : _uploadProduct,
+                  onPressed: _isLoading
+                      ? null
+                      : () async {
+                          // Also ensure category is selected before upload
+                          if (_selectedCategory == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Please select a category'),
+                              ),
+                            );
+                            return;
+                          }
+                          await _uploadProduct();
+                        },
                   // 10. If loading, show spinner, else show text
                   child: _isLoading
                       ? const CircularProgressIndicator()
